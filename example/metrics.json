@@ -1,0 +1,14 @@
+{
+  "proxy": {
+    "accepted_strokes": 24,
+    "raster_trials": 96,
+    "rgb_mae": 10.3671,
+    "pixel_exact_replay": true
+  },
+  "all": {
+    "accepted_strokes": 24,
+    "raster_trials": 384,
+    "rgb_mae": 10.3671,
+    "pixel_exact_replay": true
+  }
+}
