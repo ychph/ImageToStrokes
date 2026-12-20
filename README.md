@@ -1,6 +1,21 @@
-# 图片转笔画（Image to Strokes）
-这个项目探索把成图分解成可回放的笔画操作，为微调一个能调用画布工具的绘画模型构造候选训练轨迹。分解结果是一种能近似重建成图的画法。模型微调困难重重,进度暂时比较缓慢.
+# ImageToStrokes · 图片转笔画
 
+**给定一张成图，能用 24 笔把它重新画出来吗？** 这个 Python 实验把合成图拟合为一串可以保存、检查和重放的 [JSON 笔画](example/proxy.json)。
+
+| 目标图 | 逐笔重放 | 第 24 笔 |
+| :---: | :---: | :---: |
+| <img src="example/target.png" width="200" alt="原始合成图"> | <img src="example/replay.gif" width="200" alt="依次执行 24 条笔画指令"> | <img src="example/proxy.png" width="200" alt="拟合终点"> |
+
+每一步都生成 16 个候选笔画。能否先用少量像素估计收益，只完整试画其中最有希望的 4 笔？[固定样例](example/metrics.json)的结果如下。
+
+| 策略 | 完整试画次数 | RGB 平均绝对误差 ↓ |
+| --- | ---: | ---: |
+| 全部试画 | 384 | 10.3671 |
+| 筛选后试画 | 96 | 10.3671 |
+
+重放动画按顺序执行 [replay](engine.py) 的笔画前缀，GIF 预览经过调色板量化，像素校验以程序输出的 PNG 为准。它展示了一种近似画法，无法推断原作者的实际笔顺。长期目标是为能操作画布的模型构造候选训练轨迹。
+
+## 复现实验
 
 ```shell
 python -m pip install -r requirements.txt
@@ -14,7 +29,7 @@ python demo.py --out run-01
 
 ## 来源与许可
 
-项目尚未完全上传,目前只写了一部分.
+公开部分覆盖笔画拟合与重放。绘画模型微调仍在探索中。
 此仓库源码按 [MIT](LICENSE) 授权。依赖是独立安装的包，保留各自许可，未随仓库分发：
 
 - [Pillow 11.3.0：上游许可证](https://github.com/python-pillow/Pillow/blob/11.3.0/LICENSE)
