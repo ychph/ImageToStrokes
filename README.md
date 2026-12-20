@@ -1,6 +1,26 @@
 # ImageToStrokes · 图片转笔画
 
-**给定一张成图，能用 24 笔把它重新画出来吗？** 这个 Python 实验把合成图拟合为一串可以保存、检查和重放的 [JSON 笔画](example/proxy.json)。
+给定一张成图，怎样用一串可以保存、检查和重放的笔画把它重新画出来？本仓库提供 Python 笔画拟合与重放代码，以及一份可直接查看的 [JSON 笔画序列](example/proxy.json)。
+
+## 从版画到水彩
+
+以下三组来自尚未公开的 Atelier 实验。点击图片可放大。左列是输入图，中列是铺色阶段，右列是叠加笔触后的重建结果。
+
+| 原图 | 铺色 | 重建 |
+| :---: | :---: | :---: |
+| ![葛饰北斋《神奈川冲浪里》](gallery/wave.jpg) | ![浪花线稿与分区铺色](gallery/wave-base.png) | ![浪花与船体重建](gallery/wave-final.png) |
+| ![拉米《万国博览会法国展区一角》](gallery/exhibition.jpg) | ![展厅线稿与分区铺色](gallery/exhibition-base.png) | ![展厅重建](gallery/exhibition-final.png) |
+| ![透纳《楚格湖》](gallery/zug.png) | ![湖景的初始色块](gallery/zug-base.png) | ![湖景软笔重建](gallery/zug-final.png) |
+
+- **[葛饰北斋《神奈川冲浪里》](https://www.metmuseum.org/art/collection/search/45434)** · 200 次绘制操作。线稿保住了浪尖的轮廓，细小的飞沫和题字仍有损失。
+- **[Eugène-Louis Lami《万国博览会法国展区一角》](https://www.metmuseum.org/art/collection/search/337525)** · 200 次绘制操作。可以对照展厅的建筑轮廓与人群细节，观察铺色后补回了哪些明暗层次。
+- **[J. M. W. Turner《楚格湖》](https://www.metmuseum.org/art/collection/search/337499)** · 220 次绘制操作。跳过线稿，直接用软笔铺出湖面和山体的冷暖变化，岸边人物和纸面纹理则很难保留。
+
+操作数不含前期的线稿提取、区域划分或底色生成。上述流程用到了额外的图层和笔刷工具，当前仓库的 `demo.py` 只能复现下方的合成图实验。
+
+三幅作品及其馆藏图像均来自纽约大都会艺术博物馆（The Metropolitan Museum of Art）。馆藏页标为 Public Domain，图像按 [The Met Open Access](https://www.metmuseum.org/hubs/open-access) 的 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) 条款开放。中、右两列为本项目生成的实验结果。
+
+## 公开版实验 · 24 笔重画合成图
 
 | 目标图 | 逐笔重放 | 第 24 笔 |
 | :---: | :---: | :---: |
