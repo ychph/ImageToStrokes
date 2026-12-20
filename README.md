@@ -1,26 +1,77 @@
 # ImageToStrokes · 图片转笔画
 
-给定一张成图，怎样用一串可以保存、检查和重放的笔画把它重新画出来？本仓库提供 Python 笔画拟合与重放代码，以及一份可直接查看的 [JSON 笔画序列](example/proxy.json)。
+把一张画拆成**底色、线稿和可以逐步重放的绘制指令**，导出分层的 OpenRaster 文件，在 Krita 等支持 ORA 的软件里继续编辑。
 
-## 从版画到水彩
+## 从原图到重建
 
-以下三组来自尚未公开的 Atelier 实验。点击图片可放大。左列是输入图，中列是铺色阶段，右列是叠加笔触后的重建结果。
+下图均由仓库内的 [Atelier 管线](atelier/reconstruct.py) 使用默认参数生成。点击图片可查看原尺寸。
 
-| 原图 | 铺色 | 重建 |
+| 输入图 | 铺色阶段 | 重建结果 |
 | :---: | :---: | :---: |
-| ![葛饰北斋《神奈川冲浪里》](gallery/wave.jpg) | ![浪花线稿与分区铺色](gallery/wave-base.png) | ![浪花与船体重建](gallery/wave-final.png) |
-| ![拉米《万国博览会法国展区一角》](gallery/exhibition.jpg) | ![展厅线稿与分区铺色](gallery/exhibition-base.png) | ![展厅重建](gallery/exhibition-final.png) |
-| ![透纳《楚格湖》](gallery/zug.png) | ![湖景的初始色块](gallery/zug-base.png) | ![湖景软笔重建](gallery/zug-final.png) |
+| ![西班牙阶梯原图](gallery/steps.jpg) | ![台阶和双塔的线稿与分区](gallery/steps-base.png) | ![阶梯、人群与建筑的明暗重建](gallery/steps-final.png) |
+| ![神奈川冲浪里原图](gallery/wave.jpg) | ![浪花线稿与色块](gallery/wave-base.png) | ![浪花与船体重建](gallery/wave-final.png) |
+| ![万国博览会法国展区原图](gallery/exhibition.jpg) | ![展厅分区铺色](gallery/exhibition-base.png) | ![展厅重建](gallery/exhibition-final.png) |
+| ![楚格湖原图](gallery/zug.png) | ![湖景渐变底色](gallery/zug-base.png) | ![湖景软笔重建](gallery/zug-final.png) |
 
-- **[葛饰北斋《神奈川冲浪里》](https://www.metmuseum.org/art/collection/search/45434)** · 200 次绘制操作。线稿保住了浪尖的轮廓，细小的飞沫和题字仍有损失。
-- **[Eugène-Louis Lami《万国博览会法国展区一角》](https://www.metmuseum.org/art/collection/search/337525)** · 200 次绘制操作。可以对照展厅的建筑轮廓与人群细节，观察铺色后补回了哪些明暗层次。
-- **[J. M. W. Turner《楚格湖》](https://www.metmuseum.org/art/collection/search/337499)** · 220 次绘制操作。跳过线稿，直接用软笔铺出湖面和山体的冷暖变化，岸边人物和纸面纹理则很难保留。
+| 作品与馆藏来源 | 尺寸 | 绘制操作 | RGB 平均绝对误差 ↓（铺色 → 重建） |
+| --- | ---: | ---: | ---: |
+| [帕尼尼《西班牙阶梯》](https://www.metmuseum.org/art/collection/search/337498) | 525 × 624 | 262 | 23.365 → 11.470 |
+| [葛饰北斋《神奈川冲浪里》](https://www.metmuseum.org/art/collection/search/45434) | 600 × 403 | 204 | 23.402 → 16.722 |
+| [拉米《万国博览会法国展区一角》](https://www.metmuseum.org/art/collection/search/337525) | 600 × 391 | 216 | 15.560 → 9.152 |
+| [透纳《楚格湖》](https://www.metmuseum.org/art/collection/search/337499) | 599 × 390 | 220 | 18.068 → 8.740 |
 
-操作数不含前期的线稿提取、区域划分或底色生成。上述流程用到了额外的图层和笔刷工具，当前仓库的 `demo.py` 只能复现下方的合成图实验。
+**第 0 步已经有底图。** 例如《西班牙阶梯》先提取线稿、划分 665 个区域并铺色，再做 262 次绘制操作。《楚格湖》则跳过线稿，从渐变底色起笔。算法根据剩余误差选择明暗、硬边色块、排刷、变宽曲线和线稿修正，随后调整颜色与局部细节。
 
-三幅作品及其馆藏图像均来自纽约大都会艺术博物馆（The Metropolitan Museum of Art）。馆藏页标为 Public Domain，图像按 [The Met Open Access](https://www.metmuseum.org/hubs/open-access) 的 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) 条款开放。中、右两列为本项目生成的实验结果。
+这是一种近似重建，无法推断画家真实的笔顺。操作数不含线稿提取、区域划分和铺底。小人物、题字和纸张纹理容易丢失，平均误差也难以反映这些损失。
 
-## 公开版实验 · 24 笔重画合成图
+## 运行完整管线
+
+建议使用 Python 3.11 的独立虚拟环境。以下命令在仓库根目录执行，适用于 Windows 或 Linux 的 CPU 环境。自动提线使用独立的第三方权重，下载前请查看下方许可说明。
+
+```shell
+python -m pip install -r requirements-atelier.txt
+python -m pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+python atelier/fetch_model.py
+python atelier/reconstruct.py gallery/steps.jpg --out run-steps
+```
+
+打开 `run-steps/Atelier-MoE.html`，拖动分隔线比较原图与重建，也可以切换到铺色阶段。文件自带图片，可离线查看。
+
+| 位置 | 内容 |
+| --- | --- |
+| `run-steps/review/steps/preview.png` | 最终预览 |
+| `run-steps/review/steps/result.ora` | 可编辑的分层文件 |
+| `run-steps/review/steps/operations.json` | 按阶段保存的绘制操作 |
+| `run-steps/flat/steps/` | 铺色、区域图和线稿等中间结果 |
+| `run-steps/summary.json` | 每张图的路由、操作数、误差与耗时 |
+
+**复现整组展示**，或把文件名换成自己的图片。每张图的宽高各需在 64 至 4096 像素之间，建议先用长边约 600 像素的图试跑。每次指定新的输出目录。
+
+```shell
+python atelier/reconstruct.py gallery/steps.jpg gallery/wave.jpg gallery/exhibition.jpg gallery/zug.png --out run-gallery
+```
+
+**已有线稿**时，只需安装 `requirements-atelier.txt`，无需 PyTorch 或模型。传入与原图尺寸相同、位置对齐的白底黑线图。程序仍按图像特征判断是否采用线稿。
+
+```shell
+python atelier/reconstruct.py art.png --line ink.png --out run-art
+```
+
+默认根据图像分配绘制量。`--budget 160 --focus 40` 设置全局与局部目标，提前停止和末尾修正会影响实际操作数。`--audit` 逐项检查并撤销让两种误差都升高的操作。更多选项见 `python atelier/reconstruct.py --help`。
+
+## 重放和验证
+
+重放不需要原图、PyTorch 或模型。请保留完整的 `review/作品名/` 目录，指令引用其中的图层、线稿与区域图。用 `--steps 0` 查看底图，省略 `--steps` 可重放全部操作。
+
+```shell
+python atelier/replay_project.py run-steps/review/steps --steps 50 --out run-steps/step-50.png
+python atelier/replay_project.py run-steps/review/steps --verify --out run-steps/replay.png
+python -m unittest discover -s atelier -v
+```
+
+`--verify` 检查完整重放与 PNG 预览、ORA 合成图是否像素一致，并用残差核对原图摘要。独立拟合可能有微小的数值差异。**分享前注意**，HTML 内嵌原图，项目中的预览与 `residual.npy` 合起来也能还原输入图像。
+
+## 独立基准实验 · 24 笔重画合成图
 
 | 目标图 | 逐笔重放 | 第 24 笔 |
 | :---: | :---: | :---: |
@@ -35,7 +86,7 @@
 
 重放动画按顺序执行 [replay](engine.py) 的笔画前缀，GIF 预览经过调色板量化，像素校验以程序输出的 PNG 为准。它展示了一种近似画法，无法推断原作者的实际笔顺。长期目标是为能操作画布的模型构造候选训练轨迹。
 
-## 复现实验
+### 复现 24 笔基准
 
 ```shell
 python -m pip install -r requirements.txt
@@ -49,9 +100,14 @@ python demo.py --out run-01
 
 ## 来源与许可
 
-公开部分覆盖笔画拟合与重放。绘画模型微调仍在探索中。
+
+- 四幅输入图均由纽约大都会艺术博物馆标为 Public Domain，按 [The Met Open Access](https://www.metmuseum.org/hubs/open-access) 的 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) 条款开放。具体出处见上表。铺色与重建图由本项目生成。
+- 自动提线使用 [lllyasviel/Annotators 的 sk_model.pth](https://huggingface.co/lllyasviel/Annotators/blob/982e7edaec38759d914a963c48c4726685de7d96/sk_model.pth)。[上游仓库](https://huggingface.co/lllyasviel/Annotators) 标注许可为 `other`。模型未随本仓库分发，也不在本仓库 MIT 授权范围内。使用前请自行核实适用条款。下载脚本固定版本并校验 SHA-256，也可用 `ATELIER_LINE_MODEL` 指定同一权重的本地路径。
+
 此仓库源码按 [MIT](LICENSE) 授权。依赖是独立安装的包，保留各自许可，未随仓库分发：
 
 - [Pillow 11.3.0：上游许可证](https://github.com/python-pillow/Pillow/blob/11.3.0/LICENSE)
 - [NumPy 2.2.6：BSD 3-Clause](https://github.com/numpy/numpy/blob/v2.2.6/LICENSE.txt)
 - [Pydantic 2.11.7：MIT](https://github.com/pydantic/pydantic/blob/v2.11.7/LICENSE)
+- [OpenCV Python 4.12.0.88 及第三方组件](https://pypi.org/project/opencv-python-headless/4.12.0.88/#licensing)
+- [PyTorch 2.10.0 许可证](https://github.com/pytorch/pytorch/blob/v2.10.0/LICENSE)
