@@ -24,6 +24,34 @@
 
 这是一种近似重建，无法推断画家真实的笔顺。操作数不含线稿提取、区域划分和铺底。小人物、题字和纸张纹理容易丢失，平均误差也难以反映这些损失。
 
+## 混合水彩引擎 · Arch B-Hybrid（最新进展）
+
+针对透纳式混合水彩与高质感绘画（透明罩染 + 纸纹颗粒沉淀 + 密集短笔/点彩 + 细尖勾线），新增模块化引擎 [atelier/wet_hybrid_b/](atelier/wet_hybrid_b/)（详细设计、完整消融账本与当前瓶颈记录见 [atelier/ARCH_B_HYBRID.md](atelier/ARCH_B_HYBRID.md)）：
+
+- **Physical Brush v2.5**：UV 丝带笔触解耦 **3 点力度曲线（`pressure`）× 含水量（`water_load`）× 颜料浓度（`concentration`）**，支持飞白枯笔、毛细暗边与不透明点睛；同时保留 2× 超采样锐利贝塞尔勾线。
+- **光学减色混合与双色颗粒沉淀**：引入 Beer-Lambert / Kubelka-Munk 透明罩染（`km_glaze`）、3×3 梯度双色纸谷/纸峰颗粒沉淀（`two_tone_granulation`）与双色弯弧排线/点彩簇（`hatch_cluster`）。
+- **精确解析梯度 Global Refit + 相位无关统计纹理损失**：在像素 L1/L2 与高频梯度损失之外，加入匹配局部高频标准差的相位无关统计纹理损失（`tex_refit_weight = 1.5`），避免 MSE 压平水彩纸纹颗粒。
+- **可选 ONNX 深度/语义不规则分层 + Pass 2 局部精修**：支持纯 CPU 的 Depth Anything V2 Small（远/中/近景 3 层）与 BiRefNet-Lite（主体/背景分层）+ 接缝带修补 + 热点 ROI 断点续画精修，全程严格保证离线 JSON 重放 `replay_max_diff == 0`。
+
+| 原图（《楚格湖》） | 旧版 MoE（220 ops, MAE 8.740） | Arch B-Hybrid（621 ops, MAE 6.972 / MS-SSIM 0.8000） |
+| :---: | :---: | :---: |
+| ![楚格湖原图](gallery/zug.png) | ![旧版湖景重建](gallery/zug-final.png) | ![Arch B-Hybrid 湖景重建](gallery/zug-hybrid-final.png) |
+
+![Physical Brush v2.5 力度×含水量×颜料浓度样本](gallery/brush-v25-specimen.png)
+
+> 跨画风零调参盲测（单层默认配置，`replay_max_diff = 0`）：Rossetti 人像水彩（`337500`）MAE **12.480**（`HF Corr 0.7485`）；梵高厚涂油画（`436535`）MAE **18.180**（优于干画法 Arch C 的 `21.62`）。
+
+### 运行 Arch B-Hybrid
+
+```shell
+# Windows PowerShell（Linux/macOS 改用 PYTHONPATH=atelier）
+$env:PYTHONPATH = "atelier"
+python -m wet_hybrid_b gallery/zug.png run-zug-hybrid
+python -m unittest discover -s atelier -v
+```
+
+> 可选深度/主体分层需额外安装 `onnxruntime` 并将 ONNX 权重放至 `models/`（详见 [atelier/ARCH_B_HYBRID.md](atelier/ARCH_B_HYBRID.md)）。
+
 ## 运行完整管线
 
 建议使用 Python 3.11 的独立虚拟环境。以下命令在仓库根目录执行，适用于 Windows 或 Linux 的 CPU 环境。自动提线使用独立的第三方权重，下载前请查看下方许可说明。

@@ -138,3 +138,86 @@ def sheet(mode: Paper, size: tuple[int, int], seed: int = 1):
         lambda v: 128 + round((v - 128) * profile.relief)
     )
     return Sheet(profile, height, fibre, light)
+
+
+def tile_grain_field(
+    size: tuple[int, int], tile_f32, *, strength: float = 1.0
+):
+    """Tile a zero-mean seamless grain patch across (w, h) as a float32 residual field."""
+    import numpy as np
+
+    w, h = size
+    tile = np.asarray(tile_f32, dtype=np.float32)
+    th, tw = tile.shape[:2]
+    ry = (h + th - 1) // th
+    rx = (w + tw - 1) // tw
+    tiled = np.tile(tile, (ry, rx))[:h, :w]
+    return tiled * float(strength)
+
+
+def apply_grain_to_rgb(base_rgb, tile_f32, *, strength: float = 0.85):
+    """Apply scanned zero-mean canvas grain to an RGB uint8 array."""
+    import numpy as np
+
+    arr = np.asarray(base_rgb, dtype=np.float32)
+    h, w = arr.shape[:2]
+    g = tile_grain_field((w, h), tile_f32, strength=strength)
+    return np.clip(np.rint(arr + g[:, :, None]), 0, 255).astype(np.uint8)
+
+
+def sheet_from_scan(scan: dict, size: tuple[int, int], seed: int = 1):
+    """Construct a dynamic Sheet directly from canvas_analysis.scan_canvas_texture()."""
+    if not scan or not scan.get("has_paper_grain"):
+        return None
+    import numpy as np
+
+    ep = scan.get("estimated_profile", {})
+    tone = tuple(int(c) for c in ep.get("tone", [244, 240, 232]))
+    scale = max(2, min(12, int(ep.get("scale", 4))))
+    relief = float(ep.get("relief", 0.08))
+    tooth = float(ep.get("tooth", 0.30))
+    granulation = float(ep.get("granulation", 0.25))
+    directional = bool(ep.get("directional", False))
+    profile = Profile(
+        tone=tone,
+        scale=scale,
+        relief=relief,
+        tooth=tooth,
+        granulation=granulation,
+        spread=round(0.9 + 1.2 * tooth, 2),
+        pickup=round(0.22 + 0.35 * tooth, 2),
+        directional=directional,
+    )
+
+    w, h = size
+    rng = np.random.default_rng(seed)
+
+    def field(x, y):
+        shape = ((h + y - 1) // y, (w + x - 1) // x)
+        noise = Image.fromarray(rng.integers(0, 256, shape, dtype=np.uint8))
+        return noise.resize(size, Image.Resampling.BICUBIC)
+
+    tile_f32 = scan.get("tile_f32")
+    if tile_f32 is not None:
+        g_field = tile_grain_field(size, tile_f32, strength=1.0)
+        std = max(1.0, float(np.std(g_field)))
+        h_u8 = np.clip(np.rint(128.0 + g_field * (36.0 / std)), 0, 255).astype(np.uint8)
+        height = Image.fromarray(h_u8, mode="L")
+        fibre = Image.blend(field(11, 2), field(2, 11), 0.5)
+        light_u8 = np.clip(np.rint(128.0 + g_field * 0.75), 0, 255).astype(np.uint8)
+        light = Image.fromarray(light_u8, mode="L")
+        return Sheet(profile, height, fibre, light)
+
+    grain = field(1, 1)
+    relief_im = field(profile.scale, profile.scale)
+    fibre = Image.blend(field(13, 1), field(2, 9), 0.38)
+    if directional:
+        relief_im = Image.blend(relief_im, fibre, 0.55)
+    height = Image.blend(Image.blend(relief_im, grain, 0.32), field(2, 2), 0.27)
+    slope = height.filter(
+        ImageFilter.Kernel((3, 3), (-1, -1, 0, -1, 0, 1, 0, 1, 1), scale=3, offset=128)
+    )
+    light = Image.blend(slope, height, 0.28).point(
+        lambda v: 128 + round((v - 128) * profile.relief)
+    )
+    return Sheet(profile, height, fibre, light)
