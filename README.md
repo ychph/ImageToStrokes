@@ -52,6 +52,17 @@ python -m unittest discover -s atelier -v
 
 > 可选深度/主体分层需额外安装 `onnxruntime` 并将 ONNX 权重放至 `models/`（详见 [atelier/ARCH_B_HYBRID.md](atelier/ARCH_B_HYBRID.md)）。
 
+### 干画法粉彩 / 厚涂油画升级 · Arch C v4.1
+
+将 Arch B-Hybrid 验证有效的保守裁边、Physical Brush v2.5（低含水高浓度厚涂 / 轻压飞白）、中尺度厚涂块面（`fine_shape`）、双色弯弧笔触簇、剪枝再生与相位无关统计纹理 Refit 迁移到 [atelier/dry_flow_v4.py](atelier/dry_flow_v4.py)，在相同 460 ops 预算下全面超越旧版 Arch C v3（均满足 `replay_max_diff = 0`）：
+
+| 作品 | Arch C v3（MAE / MS-SSIM / HF Corr） | **Arch C v4.1（MAE / MS-SSIM / HF Corr）** |
+| --- | :---: | :---: |
+| 梵高《柏树与麦田》（`436535`, 厚涂油画） | 21.764 / 0.4112 / 0.2486 | **19.290 / 0.5303 / 0.5751** |
+| 德加粉彩（`336789`, 极粗纸纹粉彩） | 31.679 / 0.3424 / 0.0486 | **31.438 / 0.4043 / 0.2542** |
+
+![梵高厚涂油画 Arch C v3 vs v4.0 vs v4.1 对比](gallery/vangogh-arch-c-v41.png)
+
 ## 运行完整管线
 
 建议使用 Python 3.11 的独立虚拟环境。以下命令在仓库根目录执行，适用于 Windows 或 Linux 的 CPU 环境。自动提线使用独立的第三方权重，下载前请查看下方许可说明。
